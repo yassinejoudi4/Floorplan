@@ -61,47 +61,10 @@ sudo apt install libsdl3-dev
 Package availability depends on the distribution release; for example,
 [Debian 13](https://packages.debian.org/trixie/libsdl3-dev) and
 [Ubuntu 26.04](https://packages.ubuntu.com/resolute/libsdl3-dev) provide SDL3.
-If your release does not provide it, build SDL3 from source as described below.
-Installing `libsdl2-dev` does not satisfy this project's SDL3 requirement.
-
-For `-g` on Windows, use WSL 2 with WSLg GUI support. See Microsoft's
-[WSL GUI setup instructions](https://learn.microsoft.com/en-us/windows/wsl/tutorials/gui-apps).
-Running without `-g` does not require GUI support.
-
-#### SDL3 source-build fallback
-
-Download and extract a stable SDL3 source release (3.2 or newer) from the
-[official SDL releases](https://github.com/libsdl-org/SDL/releases). Keep the
-SDL source outside this repository. Install these dependencies for an X11
-window backend, which also works through WSLg:
-
-```sh
-sudo apt install pkg-config libx11-dev libxext-dev libxrandr-dev \
-  libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev
-```
-
-Then run the following **from the extracted SDL source directory**:
-
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
-cmake --build build --parallel
-sudo cmake --install build
-sudo ldconfig
-```
-
-See SDL's [Linux dependencies](https://wiki.libsdl.org/SDL3/README-linux) for
-additional backends and its [CMake guide](https://wiki.libsdl.org/SDL3/README-cmake)
-for build details. Return to this project's root before building the solver.
 
 ### Install dependencies on macOS (Homebrew)
 
-Install Apple's Command Line Tools if needed:
-
-```sh
-xcode-select --install
-```
-
-Install [Homebrew](https://brew.sh/) using its official instructions, including
+If it is not already present, install [Homebrew](https://brew.sh/) using its official instructions, including
 its shell setup steps. Then install [CMake](https://formulae.brew.sh/formula/cmake),
 [LLVM](https://formulae.brew.sh/formula/llvm), and the
 [OpenMP runtime](https://formulae.brew.sh/formula/libomp):
