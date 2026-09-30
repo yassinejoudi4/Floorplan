@@ -122,9 +122,9 @@ SDL3 SDK. The installation must provide `SDL3Config.cmake` and the
 `SDL3::SDL3` imported target. CMake does not download dependencies automatically.
 
 ```sh
-cmake -S . -B build_visualization -DFLOORPLAN_GRAPHICS=ON
-cmake --build build_visualization
-OMP_NUM_THREADS=4 ./build_visualization/floorplan -i inputs/input.5 -m parallel -g
+cmake -S . -B build -DFLOORPLAN_GRAPHICS=ON
+cmake --build build
+OMP_NUM_THREADS=4 ./build/floorplan -i inputs/input.5 -m parallel -g
 ```
 
 For SDL3 installed outside CMake's standard search locations, add
@@ -205,9 +205,3 @@ Every run should exit successfully and report:
 Minimal area     = 216
 Result check     = success
 ```
-
-To check a graphics-enabled build, use `./build_visualization/floorplan` in the
-same loop without `-g`. Add `-g` for interactive checks of starting, scrolling,
-shape previews, resizing, and closing before, during, and after computation.
-Use the larger fixtures when appropriate. Compare minimum areas and result
-checks; optimal board layouts and timings can differ between runs.
