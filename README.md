@@ -124,6 +124,7 @@ SDL3 SDK. The installation must provide `SDL3Config.cmake` and the
 ```sh
 cmake -S . -B build -DFLOORPLAN_GRAPHICS=ON
 cmake --build build
+./build/floorplan -i inputs/input.5 -m sequential -g
 OMP_NUM_THREADS=4 ./build/floorplan -i inputs/input.5 -m parallel -g
 ```
 
