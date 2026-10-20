@@ -11,14 +11,17 @@
 int min_area;
 char best_board[SIZE][SIZE];
 int min_footprint[2];
+static int benchmark = 0;
 
 void usage(const char *program) {
   fprintf(stderr,
-          "Usage: %s -i FILE [-m NAME] [-g]\n"
+          "Usage: %s -i FILE [-m NAME] [-g | -b]\n"
           "  -i FILE  Input file\n"
           "  -m NAME  Implementation (default: sequential)\n"
           "           sequential, parallel\n"
           "  -g       Open visualization (requires FLOORPLAN_GRAPHICS=ON)\n"
+          "  -b       Benchmark: CSV only, no visualization; mutually exclusive with -g\n"
+          "           threads,input,cells,minimal area,result check,implementation,time (seconds)\n"
           "  -h       Show help\n",
           program);
 }
@@ -258,7 +261,7 @@ int add_cell_sequential(const int id, const int footprint[2],
       /* if the cell cannot be placed, prune search */
       if (!lay_down(id, local_board, local_cells)) {
 #if VERBOSE > 0
-        printf("Chip %d, shape %d does not fit.\n", id, i);
+        if (!benchmark) printf("Chip %d, shape %d does not fit.\n", id, i);
 #endif
         goto _end;
       }
@@ -278,7 +281,7 @@ int add_cell_sequential(const int id, const int footprint[2],
           memcpy(best_board, local_board, sizeof(char) * SIZE * SIZE);
           visualization_publish(best_board, min_area, min_footprint);
 #if VERBOSE > 0
-          printf("N %d\n", min_area);
+          if (!benchmark) printf("N %d\n", min_area);
 #endif
         }
 
@@ -289,7 +292,7 @@ int add_cell_sequential(const int id, const int footprint[2],
       } else {
         /* if area is greater than or equal to best area, prune search */
 #if VERBOSE > 0
-        printf("T %d, %d\n", area, min_area);
+        if (!benchmark) printf("T %d, %d\n", area, min_area);
 #endif
       }
     _end:;
@@ -327,7 +330,7 @@ int add_cell_parallel(const int id, const int footprint[2],
       /* if the cell cannot be placed, prune search */
       if (!lay_down(id, local_board, local_cells)) {
 #if VERBOSE > 0
-        printf("Chip %d, shape %d does not fit.\n", id, i);
+        if (!benchmark) printf("Chip %d, shape %d does not fit.\n", id, i);
 #endif
         goto _end;
       }
@@ -347,7 +350,7 @@ int add_cell_parallel(const int id, const int footprint[2],
           memcpy(best_board, local_board, sizeof(char) * SIZE * SIZE);
           visualization_publish(best_board, min_area, min_footprint);
 #if VERBOSE > 0
-          printf("N %d\n", min_area);
+          if (!benchmark) printf("N %d\n", min_area);
 #endif
         }
 
@@ -358,7 +361,7 @@ int add_cell_parallel(const int id, const int footprint[2],
       } else {
         /* if area is greater than or equal to best area, prune search */
 #if VERBOSE > 0
-        printf("T %d, %d\n", area, min_area);
+        if (!benchmark) printf("T %d, %d\n", area, min_area);
 #endif
       }
     _end:;
@@ -374,6 +377,8 @@ typedef struct {
   const cell_t *cells;
   int n;
   double elapsed;
+  int tasks;
+  int threads;
 } solver_context_t;
 
 static double run_solver(void *data) {
@@ -386,14 +391,26 @@ static double run_solver(void *data) {
   const double start = omp_get_wtime();
   switch (implementation) {
   case SEQUENTIAL:
-    add_cell_sequential(1, footprint, board, cells, n);
+    context->threads = 1;
+    context->tasks = add_cell_sequential(1, footprint, board, cells, n);
     break;
   case PARALLEL:
-    add_cell_parallel(1, footprint, board, cells, n);
+    context->threads = omp_get_num_threads();
+    context->tasks = add_cell_parallel(1, footprint, board, cells, n);
     break;
   }
   context->elapsed = omp_get_wtime() - start;
   return context->elapsed;
+}
+
+static void print_csv_field(const char *value) {
+  const int quoted = strpbrk(value, ",\"\r\n") != NULL;
+  if (quoted) putchar('"');
+  for (; *value; value++) {
+    if (*value == '"') putchar('"');
+    putchar(*value);
+  }
+  if (quoted) putchar('"');
 }
 
 int main(int argc, char **argv) {
@@ -410,6 +427,8 @@ int main(int argc, char **argv) {
     }
     if (strcmp(argv[i], "-g") == 0) {
       graphics = 1;
+    } else if (strcmp(argv[i], "-b") == 0) {
+      benchmark = 1;
     } else if (strcmp(argv[i], "-i") == 0 && i + 1 < argc) {
       input = argv[++i];
     } else if (strcmp(argv[i], "-m") == 0 && i + 1 < argc) {
@@ -428,6 +447,11 @@ int main(int argc, char **argv) {
       usage(argv[0]);
       return EXIT_FAILURE;
     }
+  }
+
+  if (benchmark && graphics) {
+    fprintf(stderr, "Error: -b and -g are mutually exclusive!\n");
+    return EXIT_FAILURE;
   }
 
 #ifndef FLOORPLAN_GRAPHICS
@@ -457,10 +481,12 @@ int main(int argc, char **argv) {
   const char board[SIZE][SIZE] = {0};
   const int footprint[2] = {0};
 
-  printf("Computing floorplan for %d cells ... ", n);
-  fflush(stdout);
+  if (!benchmark) {
+    printf("Computing floorplan for %d cells ... ", n);
+    fflush(stdout);
+  }
 
-  solver_context_t context = {implementation, board, footprint, cells, n, 0};
+  solver_context_t context = {implementation, board, footprint, cells, n, 0, 0, 1};
 #ifdef FLOORPLAN_GRAPHICS
   if (graphics) {
     if (visualization_run(cells, n, method, run_solver, &context) != 0) {
@@ -473,21 +499,29 @@ int main(int argc, char **argv) {
     run_solver(&context);
   }
 
-  printf("done.\n");
+  if (!benchmark) printf("done.\n");
 
   const int check = min_area == solution;
   if (!check) {
     _return = EXIT_FAILURE;
   }
 
-  printf("Number of cells  = %d\n", n);
-  printf("Minimal area     = %d\n", min_area);
-  printf("Result check     = %s\n", check ? "success" : "failure");
-  printf("Implementation   = %s\n", method);
-  printf("Computation time = %g s\n", context.elapsed);
+  if (benchmark) {
+    printf("%d,", context.threads);
+    print_csv_field(input);
+    printf(",%d,%d,%s,%s,%g\n", n, min_area,
+           check ? "success" : "failure", method, context.elapsed);
+  } else {
+    printf("Number of cells  = %d\n", n);
+    printf("Minimal area     = %d\n", min_area);
+    printf("Result check     = %s\n", check ? "success" : "failure");
+    printf("Implementation   = %s\n", method);
+    printf("Computation time = %g s\n", context.elapsed);
+    printf("Task count       = %d\n", context.tasks);
 
-  /* write results */
-  print_output();
+    /* write results */
+    print_output();
+  }
 
   free_cells(cells, n);
 

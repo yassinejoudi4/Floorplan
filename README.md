@@ -139,7 +139,7 @@ against shared SDL3, the SDL3 runtime library must still be available.
 ## Command-line options
 
 ```text
-floorplan -i FILE [-m NAME] [-g]
+floorplan -i FILE [-m NAME] [-g | -b]
 floorplan -h
 ```
 
@@ -148,6 +148,7 @@ floorplan -h
 | `-i FILE` | Input problem file; required unless showing help. |
 | `-m NAME` | Solver implementation; defaults to `sequential`. See the modes below. |
 | `-g` | Open the graphical view. Requires a build configured with `-DFLOORPLAN_GRAPHICS=ON`; takes no argument. |
+| `-b` | Benchmark mode: output one CSV record without a header or visualization; mutually exclusive with `-g`. |
 | `-h` | Print help and exit. |
 
 Available solver modes:
@@ -162,6 +163,32 @@ count after adding parallelism, for example `OMP_NUM_THREADS=4`. Setting this
 variable alone does not parallelize the starter code. Unknown or incomplete
 options, unknown solver modes, and missing input are errors. A build without
 graphics support rejects `-g` and prints rebuild instructions.
+
+## Benchmark mode
+
+Use `-b` to suppress progress messages, diagnostic output, and the ASCII board.
+It cannot be combined with `-g`, and does not initialize graphical visualization.
+
+```sh
+OMP_NUM_THREADS=4 ./build/floorplan -i inputs/input.5 -m parallel -b
+```
+
+Standard output contains only one CSV record, without a header, in this order:
+thread count, input filename (the `-i` argument), number of cells, minimal area,
+result check (`success` or `failure`), implementation, computation time in seconds.
+For example (time varies):
+
+```text
+4,inputs/input.5,5,216,success,parallel,0.012345
+```
+
+The thread count is the actual OpenMP solver team size, which runtime limits
+may reduce from `OMP_NUM_THREADS`; sequential runs always report `1`. Filenames
+containing commas, quotes, or line breaks are CSV-quoted, with embedded quotes
+doubled. A failed result check still emits a CSV record and exits unsuccessfully.
+Invalid arguments or unreadable inputs report errors on standard error and
+produce no CSV record. Computation time measures the solver, excluding input
+parsing and result output.
 
 ## Graphical mode
 
@@ -181,7 +208,7 @@ is closed; terminal results are printed afterward. Closing before starting
 runs the solver without the window. Closing during computation lets the solver
 finish normally; it does not cancel the search.
 
-**For benchmarking, omit `-g`.** Timing excludes the initial pause and final
+**For benchmarking, use `-b`.** Timing excludes the initial pause and final
 viewing time, but snapshot copying, synchronization, and rendering still add
 overhead during graphical runs. Use `-DFLOORPLAN_GRAPHICS=OFF` to remove the
 visualization hooks entirely.
